@@ -43,17 +43,17 @@
         <p class="text-xs text-zinc-400 mt-1 font-mono">Restricted Access &bull; UP &bull; Gujarat &bull; Online Operations</p>
       </div>
 
-      <form id="adminLoginForm" class="space-y-4 text-left">
+      <form id="adminLoginForm" autocomplete="off" class="space-y-4 text-left">
         <div>
           <label class="block text-xs font-mono text-zinc-300 uppercase mb-1">Username</label>
-          <input type="text" id="adminUser" required value="admin" class="w-full bg-[#181818] border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#ff3b30]" />
+          <input type="text" id="adminUser" required autocomplete="off" placeholder="Enter username" class="w-full bg-[#181818] border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#ff3b30]" />
         </div>
         <div>
           <label class="block text-xs font-mono text-zinc-300 uppercase mb-1">Access PIN / Password</label>
-          <input type="password" id="adminPass" required placeholder="Enter password (default: sainex2026)" class="w-full bg-[#181818] border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#ff3b30] font-mono" />
+          <input type="password" id="adminPass" required autocomplete="new-password" placeholder="Enter password" class="w-full bg-[#181818] border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#ff3b30] font-mono" />
         </div>
         <div id="loginError" class="hidden text-xs text-red-400 font-mono bg-red-500/10 p-2.5 rounded border border-red-500/20">
-          ⚠ Incorrect password. Default is: <strong>sainex2026</strong>
+          ⚠ Invalid username or password. Please try again.
         </div>
         <button type="submit" class="w-full btn-securus-red py-3 rounded-lg text-xs font-bold uppercase tracking-wider shadow-lg">
           Authenticate &amp; Launch Console
@@ -471,7 +471,13 @@
   <script>
     // 1. Session Authentication
     const AUTH_KEY = 'sainex_admin_session';
-    const DEFAULT_PASS = 'sainex2026';
+    const USER_HASH = '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918';
+    const PASS_HASH = 'e789a5031280a3721ed24232092f290fbd98e6ccb776c2f10c3b13a88c3502f2';
+
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
 
     document.addEventListener('DOMContentLoaded', () => {
       checkAuth();
@@ -492,13 +498,17 @@
       }
     }
 
-    document.getElementById('adminLoginForm').addEventListener('submit', (e) => {
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const pass = document.getElementById('adminPass').value;
+      const user = (document.getElementById('adminUser').value || '').trim();
+      const pass = document.getElementById('adminPass').value || '';
       const err = document.getElementById('loginError');
 
-      if (pass === DEFAULT_PASS) {
+      const [uHash, pHash] = await Promise.all([sha256Hex(user), sha256Hex(pass)]);
+
+      if (uHash === USER_HASH && pHash === PASS_HASH) {
         sessionStorage.setItem(AUTH_KEY, 'true');
+        document.getElementById('adminPass').value = '';
         err.classList.add('hidden');
         checkAuth();
       } else {
@@ -508,6 +518,8 @@
 
     function logoutAdmin() {
       sessionStorage.removeItem(AUTH_KEY);
+      document.getElementById('adminUser').value = '';
+      document.getElementById('adminPass').value = '';
       checkAuth();
     }
 
